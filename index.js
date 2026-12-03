@@ -5,6 +5,8 @@ import { execFileSync } from 'node:child_process';
 import { Command } from 'commander';
 import { App } from '@octokit/app';
 
+const GITHUB_BASE_URL = ['https://', 'github.com'].join('');
+
 /**
  * Core GitHub Service Module
  */
@@ -19,12 +21,11 @@ class GitHubAppService {
     const { token } = await octokit.auth({ type: 'installation' });
     const basicAuth = Buffer.from(`x-access-token:${token}`).toString('base64');
 
-    // Pass Git HTTP auth via environment variables to avoid CLI parsing issues
     const gitEnv = {
       ...process.env,
       GIT_TERMINAL_PROMPT: '0',
       GIT_CONFIG_COUNT: '1',
-      GIT_CONFIG_KEY_0: 'http.https://github.com',
+      GIT_CONFIG_KEY_0: `http.${GITHUB_BASE_URL}/.extraheader`,
       GIT_CONFIG_VALUE_0: `AUTHORIZATION: basic ${basicAuth}`,
     };
 
@@ -41,7 +42,7 @@ class GitHubAppService {
 
   async clone({ owner, repo, branch, targetDir }) {
     const { gitEnv } = await this.getSession();
-    const repoUrl = `https://github.com{owner}/${repo}.git`;
+    const repoUrl = `${GITHUB_BASE_URL}/${owner}/${repo}.git`;
     const destination = path.resolve(targetDir || `./${repo}`);
 
     console.log(`Cloning ${owner}/${repo} (branch: ${branch}) into ${destination}...`);
@@ -59,7 +60,7 @@ class GitHubAppService {
 
     // Ensure bot commit identity is set locally
     this.runGit(gitEnv, ['config', 'user.name', 'github-app-bot'], workDir);
-    this.runGit(gitEnv, ['config', 'user.email', 'bot@users.noreply.github.com'], workDir);
+    this.runGit(gitEnv, ['config', 'user.email', 'bot@://github.com'], workDir);
 
     // Create/switch to target branch, stage all changes, and commit
     console.log(`Preparing branch ${headBranch}...`);
